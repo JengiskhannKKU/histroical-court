@@ -1,0 +1,161 @@
+# The Historical Court - Multi-Agent System
+
+## ภาพรวมโปรเจกต์
+ระบบ Multi-Agent ที่จำลองการพิจารณาคดีประวัติศาสตร์ โดยวิเคราะห์บุคคลหรือเหตุการณ์ทางประวัติศาสตร์จากหลายมุมมอง เพื่อสร้างรายงานที่เป็นกลางและครบถ้วน
+
+## โครงสร้างระบบ (Architecture)
+
+### 1. The Inquiry (Sequential)
+- รับชื่อหัวข้อจากผู้ใช้ (เช่น "Genghis Khan", "Cold War")
+- บันทึกหัวข้อลงใน Session State (`topic`)
+
+### 2. The Investigation (Parallel)
+มี 2 Agents ทำงานแบบขนานกัน:
+
+#### Agent A: The Admirer
+- **บทบาท**: ค้นหาและรวบรวมข้อมูลด้านบวก
+- **วิธีการ**: ใช้ Wikipedia Search Tool ด้วย keywords เช่น:
+  - `[topic] achievements`
+  - `[topic] contributions`
+  - `[topic] success`
+  - `[topic] positive impact`
+- **Output**: เก็บข้อมูลใน State key `pos_data`
+
+#### Agent B: The Critic
+- **บทบาท**: ค้นหาและรวบรวมข้อมูลด้านลบ/ข้อถกเถียง
+- **วิธีการ**: ใช้ Wikipedia Search Tool ด้วย keywords เช่น:
+  - `[topic] controversy`
+  - `[topic] criticism`
+  - `[topic] negative impact`
+  - `[topic] failures`
+- **Output**: เก็บข้อมูลใน State key `neg_data`
+
+### 3. The Trial & Review (Loop)
+
+#### Agent C: The Judge
+- **บทบาท**: ตรวจสอบความสมดุลและคุณภาพของข้อมูล
+- **กระบวนการตัดสิน**:
+  1. ตรวจสอบข้อมูลจาก `pos_data` และ `neg_data`
+  2. ประเมินว่าข้อมูลแต่ละฝั่งมีความสมบูรณ์หรือไม่
+  3. ถ้าข้อมูลไม่สมดุลหรือไม่เพียงพอ:
+     - กำหนด keywords เพิ่มเติมที่เจาะจง
+     - ส่ง Researchers กลับไปค้นหาใหม่
+  4. ถ้าข้อมูลสมบูรณ์แล้ว:
+     - เรียกใช้ `exit_loop` tool เพื่อจบการวนซ้ำ
+
+- **เกณฑ์การตัดสิน**:
+  - ข้อมูลแต่ละฝั่งควรมีอย่างน้อย 3-5 ประเด็นที่ชัดเจน
+  - ข้อมูลต้องมาจากแหล่งที่เชื่อถือได้ (Wikipedia)
+  - ต้องมีความสมดุลระหว่างด้านบวกและด้านลบ
+
+### 4. The Verdict (Output)
+- สร้างรายงานสรุปที่เป็นกลาง
+- เปรียบเทียบข้อเท็จจริงจากทั้งสองมุมมอง
+- บันทึกเป็นไฟล์ `.txt`
+
+## State Management
+
+### Session State Keys
+```python
+{
+  "topic": "string",           # หัวข้อที่ผู้ใช้ระบุ
+  "pos_data": "string",        # ข้อมูลด้านบวกจาก Admirer
+  "neg_data": "string",        # ข้อมูลด้านลบจาก Critic
+  "verdict": "string"          # รายงานสรุปจาก Judge
+}
+```
+
+## เทคนิคสำคัญ
+
+### 1. Wiki Research Strategy
+- **Admirer** จะเพิ่ม keywords ด้านบวก เช่น "achievements", "success", "positive"
+- **Critic** จะเพิ่ม keywords ด้านลบ เช่น "controversy", "criticism", "negative"
+- ช่วยให้ได้ข้อมูลที่ตรงกับมุมมองของแต่ละ Agent
+
+### 2. Loop Control
+- ใช้ `exit_loop` tool เป็นเกณฑ์หลักในการจบ Loop
+- ห้ามใช้ Prompt เพียงอย่างเดียว
+- Judge จะเป็นผู้ตัดสินว่าข้อมูลเพียงพอหรือไม่
+
+### 3. Parallel Processing
+- Admirer และ Critic ทำงานพร้อมกัน
+- ลด waiting time และเพิ่มประสิทธิภาพ
+
+## การติดตั้งและใช้งาน
+
+### 1. ติดตั้ง Dependencies
+```bash
+pip install -r requirements.txt
+```
+
+### 2. ตั้งค่า API Key
+สร้างไฟล์ `.env`:
+```
+GOOGLE_API_KEY=your_api_key_here
+```
+
+### 3. รันโปรแกรม
+```bash
+python main.py
+```
+
+### 4. ใช้งาน
+```
+กรุณาใส่หัวข้อประวัติศาสตร์ที่ต้องการวิเคราะห์: Genghis Khan
+```
+
+## โครงสร้างไฟล์
+```
+historical-court/
+├── __readme.md__           # เอกสารนี้
+├── main.py                 # ไฟล์หลักสำหรับรันระบบ
+├── agents.py               # คำจำกัดความของแต่ละ Agent
+├── tools.py                # เครื่องมือสำหรับ Agents
+├── requirements.txt        # Python dependencies
+├── .env.example           # ตัวอย่างการตั้งค่า environment
+└── outputs/               # โฟลเดอร์สำหรับเก็บรายงาน
+```
+
+## ตัวอย่าง Output
+```
+=== THE HISTORICAL COURT VERDICT ===
+Topic: Genghis Khan
+
+[POSITIVE ASPECTS]
+1. สร้างจักรวรรดิที่ใหญ่ที่สุดในประวัติศาสตร์
+2. ส่งเสริมการค้าขายผ่านเส้นทางสายไหม
+3. มีระบบกฎหมายที่เป็นธรรม
+...
+
+[NEGATIVE ASPECTS]
+1. การสังหารหมู่ผู้คนหลายล้านคน
+2. ทำลายอารยธรรมและเมืองต่างๆ
+3. การใช้ความรุนแรงเป็นเครื่องมือปกครอง
+...
+
+[BALANCED VERDICT]
+Genghis Khan เป็นบุคคลที่มีบทบาทสำคัญในประวัติศาสตร์โลก...
+```
+
+## เกณฑ์การให้คะแนน
+
+### 1. โครงสร้างของ Agent (40%)
+- ✅ มี 3 Agents ตามที่กำหนด (Admirer, Critic, Judge)
+- ✅ มีการทำงานแบบ Sequential และ Parallel
+- ✅ มี Loop Logic ที่ใช้ exit_loop tool
+
+### 2. ข้อมูลของ Output ครบถ้วน (30%)
+- ✅ มีข้อมูลด้านบวกและด้านลบ
+- ✅ ข้อมูลมาจาก Wikipedia
+- ✅ รายงานสรุปที่เป็นกลาง
+
+### 3. เทคนิคการเขียนโปรแกรม (30%)
+- ✅ State Management ที่ชัดเจน
+- ✅ Wiki Research Strategy ที่มีประสิทธิภาพ
+- ✅ Code Structure ที่เป็นระเบียบ
+- ✅ มีการจัดการ Error
+
+## หมายเหตุ
+- ระบบใช้ Google ADK (Agent Development Kit)
+- ต้องมี Google API Key ที่เปิดใช้งาน Gemini API
+- รองรับการค้นหาผ่าน Wikipedia เท่านั้น
